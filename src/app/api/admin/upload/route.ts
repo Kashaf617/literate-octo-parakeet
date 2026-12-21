@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin, unauthorized } from "@/lib/api-auth";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ const EXT_MIME: Record<string, string> = {
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg|bmp|tiff?)$/i;
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin(req))) return unauthorized();
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

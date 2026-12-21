@@ -1,12 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import ProductGrid from "@/components/storefront/ProductGrid";
 import SearchFilters from "@/components/storefront/SearchFilters";
 import Header from "@/components/storefront/Header";
 import Footer from "@/components/storefront/Footer";
 import Image from "next/image";
 import { getSetting, DEFAULT_SETTINGS } from "@/lib/settings";
-
-const prisma = new PrismaClient();
 
 export default async function SearchPage({ searchParams }: { searchParams: { q?: string; category?: string; minPrice?: string; maxPrice?: string; sort?: string } }) {
   const query = searchParams.q || "";
@@ -20,8 +18,8 @@ export default async function SearchPage({ searchParams }: { searchParams: { q?:
   
   if (query) {
     where.OR = [
-      { name: { contains: query } },
-      { description: { contains: query } }
+      { name: { contains: query, mode: "insensitive" } },
+      { description: { contains: query, mode: "insensitive" } }
     ];
   }
   
@@ -41,22 +39,22 @@ export default async function SearchPage({ searchParams }: { searchParams: { q?:
   if (sort === "price_desc") orderBy = { price: "desc" };
   if (sort === "newest") orderBy = { createdAt: "desc" };
 
-  const products = await prisma.product.findMany({
-    where,
-    orderBy,
-    take: 50,
-    include: {
-      category: true,
-      collections: { include: { collection: true } }
-    }
-  });
-
-  const categories = await prisma.category.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" }
-  });
-
-  const general = await getSetting("general", DEFAULT_SETTINGS.general);
+  const [products, categories, general] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy,
+      take: 50,
+      include: {
+        category: true,
+        collections: { include: { collection: true } }
+      }
+    }),
+    prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" }
+    }),
+    getSetting("general", DEFAULT_SETTINGS.general)
+  ]);
 
   return (
     <>
@@ -65,13 +63,14 @@ export default async function SearchPage({ searchParams }: { searchParams: { q?:
         tagline={general.tagline}
         supportPhone={general.supportPhone}
         freeShippingText={general.freeShippingText}
+        categories={categories as any}
       />
       <main className="min-h-screen bg-[#f8f9fa]">
       <div className="relative py-24 text-center overflow-hidden bg-black border-b border-gray-900">
         {/* Background Image with overlay */}
         <div className="absolute inset-0 z-0 opacity-40">
           <Image 
-            src="/uploads/banner_mens_health.png" 
+            src="https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1600&q=85" 
             alt="All Products" 
             fill 
             className="object-cover object-center"

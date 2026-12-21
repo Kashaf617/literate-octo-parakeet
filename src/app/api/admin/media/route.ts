@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin, unauthorized } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
 
 // Returns all uploaded media from MongoDB as /api/media/[id] URLs
 export async function GET(req: NextRequest) {
+  if (!(await requireAdmin(req))) return unauthorized();
   try {
     const uploads = await prisma.upload.findMany({
       select: { id: true, filename: true, createdAt: true },
