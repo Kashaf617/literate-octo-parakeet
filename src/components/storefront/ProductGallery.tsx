@@ -5,11 +5,28 @@ import { ChevronUp, ChevronDown } from "lucide-react";
 
 export default function ProductGallery({ images, productName }: { images: string[], productName: string }) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [overrideImage, setOverrideImage] = useState<string | null>(null);
   const [isZoomed, setIsZoomed] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
   const thumbContainerRef = useRef<HTMLDivElement>(null);
 
   const mainImages = images.length > 0 ? images : ["https://placehold.co/800x1000"];
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const img = (e as CustomEvent<{ image?: string }>).detail?.image;
+      if (!img) return;
+      const idx = mainImages.indexOf(img);
+      if (idx >= 0) {
+        setOverrideImage(null);
+        setActiveImageIndex(idx);
+      } else {
+        setOverrideImage(img);
+      }
+    };
+    window.addEventListener("variant-image-change", handler);
+    return () => window.removeEventListener("variant-image-change", handler);
+  }, [mainImages]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isZoomed) return;
@@ -48,8 +65,8 @@ export default function ProductGallery({ images, productName }: { images: string
           {mainImages.map((img, i) => (
             <button
               key={i}
-              onClick={() => setActiveImageIndex(i)}
-              className={`relative aspect-[4/5] w-20 md:w-full shrink-0 snap-center rounded-xl overflow-hidden transition-all duration-300 ${activeImageIndex === i ? 'ring-2 ring-black ring-offset-2 opacity-100 scale-100' : 'opacity-60 hover:opacity-100 scale-95 hover:scale-100'}`}
+              onClick={() => { setOverrideImage(null); setActiveImageIndex(i); }}
+              className={`relative aspect-[4/5] w-20 md:w-full shrink-0 snap-center rounded-xl overflow-hidden transition-all duration-300 ${!overrideImage && activeImageIndex === i ? 'ring-2 ring-black ring-offset-2 opacity-100 scale-100' : 'opacity-60 hover:opacity-100 scale-95 hover:scale-100'}`}
             >
               <Image src={img} alt={`${productName} thumbnail ${i + 1}`} fill className="object-cover" />
             </button>
@@ -73,7 +90,7 @@ export default function ProductGallery({ images, productName }: { images: string
           onMouseMove={handleMouseMove}
         >
           <Image 
-            src={mainImages[activeImageIndex]} 
+            src={overrideImage || mainImages[activeImageIndex]} 
             alt={productName} 
             fill 
             className={`object-cover transition-transform duration-300 ${isZoomed ? 'scale-150' : 'scale-100'}`}

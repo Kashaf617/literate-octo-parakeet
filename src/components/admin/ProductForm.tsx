@@ -73,6 +73,10 @@ export interface ProductFormValues {
 
   // FAQs section
   faqs: FaqItem[];
+
+  // Per-color images & swatches
+  colorImages: Record<string, string>;
+  colorHexes: Record<string, string>;
 }
 
 export default function ProductForm({
@@ -116,6 +120,8 @@ export default function ProductForm({
     seoTitle: initial?.seoTitle || "",
     seoDescription: initial?.seoDescription || "",
     id: initial?.id,
+    colorImages: parsedDesc.colorImages || {},
+    colorHexes: parsedDesc.colorHexes || {},
 
     // Premium custom sections
     showBundleSave: parsedDesc.showBundleSave || false,
@@ -244,8 +250,16 @@ export default function ProductForm({
       howSteps: values.howSteps,
 
       // faqs payload
-      faqs: values.faqs
+      faqs: values.faqs,
+
+      // per-color media & swatch hexes
+      colorImages: values.colorImages,
+      colorHexes: values.colorHexes
     };
+
+    const baseImages = values.images.filter(Boolean);
+    const colorUrls = Object.values(values.colorImages).filter(Boolean);
+    const finalImages = baseImages.length > 0 ? baseImages : colorUrls;
 
     const res = await fetch(url, {
       method,
@@ -253,7 +267,7 @@ export default function ProductForm({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...values,
-        images: values.images.filter(Boolean),
+        images: finalImages,
         description: JSON.stringify(structuredDesc),
         price: parseFloat(values.price) || 0,
         comparePrice: (values.comparePrice && !isNaN(parseFloat(values.comparePrice))) ? parseFloat(values.comparePrice) : null,
@@ -559,10 +573,27 @@ export default function ProductForm({
           )}
 
           <div className="pt-4 border-t border-line">
-            <label className="flex items-center gap-2 text-sm font-semibold mb-4 cursor-pointer select-none">
-              <input type="checkbox" checked={values.hasVariants} onChange={(e) => setValues({ ...values, hasVariants: e.target.checked })} />
-              This product has options, like size or color
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer select-none">
+                <input type="checkbox" checked={values.hasVariants} onChange={(e) => setValues({ ...values, hasVariants: e.target.checked })} />
+                This product has options, like size or color
+              </label>
+              {!values.options.some((o) => /^(color|colour|shade)$/i.test(o.name.trim())) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValues((prev) => ({
+                      ...prev,
+                      hasVariants: true,
+                      options: [...prev.options, { name: "Color", values: ["Silver", "Black"] }]
+                    }))
+                  }
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg bg-black text-white hover:bg-[#C9A227] hover:text-black transition-colors flex items-center gap-1"
+                >
+                  <Plus size={14} /> Add Product Colours
+                </button>
+              )}
+            </div>
 
             {values.hasVariants && (
               <div className="space-y-6">
@@ -572,7 +603,7 @@ export default function ProductForm({
                       <div className="flex justify-between items-center mb-3">
                         <input 
                           className="admin-input w-1/3 bg-white" 
-                          placeholder="Option name (e.g. Size)" 
+                          placeholder="Option name (e.g. Color)" 
                           value={opt.name} 
                           onChange={(e) => {
                             const newOpts = [...values.options];
@@ -586,10 +617,10 @@ export default function ProductForm({
                         }} className="text-red-500 p-2"><Trash2 size={16}/></button>
                       </div>
                       <div>
-                        <label className="admin-label text-[10px]">Option Values (Comma separated)</label>
+                        <label className="admin-label text-[10px]">Option Values (Comma separated — e.g. Silver, Black, Gold)</label>
                         <input 
                           className="admin-input bg-white" 
-                          placeholder="e.g. Small, Medium, Large" 
+                          placeholder="e.g. Silver, Black, Gold" 
                           value={opt.values.join(", ")}
                           onChange={(e) => {
                             const vals = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
@@ -606,6 +637,64 @@ export default function ProductForm({
                     <Plus size={16} /> Add another option
                   </button>
                 </div>
+
+                {(() => {
+                  const colorOpt = values.options.find((o) => /^(color|colour|shade)$/i.test(o.name.trim()));
+                  if (!colorOpt || colorOpt.values.length === 0) return null;
+                  const defaultHex = (name: string) => {
+                    const n = name.toLowerCase();
+                    if (n.includes("black")) return "#111111";
+                    if (n.includes("gold")) return "#C9A227";
+                    if (n.includes("silver") || n.includes("grey") || n.includes("gray")) return "#9ca3af";
+                    if (n.includes("blue") || n.includes("navy")) return "#1e3a8a";
+                    if (n.includes("green")) return "#15803d";
+                    if (n.includes("rose")) return "#b76e79";
+                    if (n.includes("brown")) return "#5c4033";
+                    if (n.includes("white")) return "#f3f4f6";
+                    return "#000000";
+                  };
+                  return (
+                    <div className="p-4 rounded-xl border border-line bg-gray-50/70 space-y-4">
+                      <div>
+                        <h4 className="font-bold text-sm text-ink">Colour Swatches & Photos</h4>
+                        <p className="text-xs text-sub">Upload a separate photo for each colour of this product in one place.</p>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {colorOpt.values.map((colorVal) => (
+                          <div key={colorVal} className="p-3 bg-white rounded-xl border border-line space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-sm text-ink">{colorVal}</span>
+                              <label className="flex items-center gap-1.5 text-xs text-sub cursor-pointer">
+                                <span>Swatch</span>
+                                <input
+                                  type="color"
+                                  value={values.colorHexes[colorVal] || defaultHex(colorVal)}
+                                  onChange={(e) =>
+                                    setValues((prev) => ({
+                                      ...prev,
+                                      colorHexes: { ...prev.colorHexes, [colorVal]: e.target.value }
+                                    }))
+                                  }
+                                  className="w-7 h-7 rounded cursor-pointer border border-line p-0.5 bg-white"
+                                />
+                              </label>
+                            </div>
+                            <ImageUploader
+                              label={`${colorVal} Photo`}
+                              value={values.colorImages[colorVal] || ""}
+                              onChange={(url) =>
+                                setValues((prev) => ({
+                                  ...prev,
+                                  colorImages: { ...prev.colorImages, [colorVal]: url }
+                                }))
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {values.variants.length > 0 && (
                   <div>

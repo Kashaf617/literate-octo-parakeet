@@ -124,6 +124,11 @@ export default async function ProductPage({ params }: { params: { slug: string }
     parsedDesc = { content: p.description };
   }
 
+  const colorImageList: string[] = parsedDesc?.colorImages
+    ? Object.values(parsedDesc.colorImages as Record<string, string>).filter(Boolean)
+    : [];
+  const galleryImages = Array.from(new Set([...images, ...colorImageList]));
+
   return (
     <div className="bg-[#f8f9fa] min-h-screen text-black font-sans overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
@@ -133,7 +138,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
         
         {/* Left: Immersive Image Gallery */}
         <div className="w-full">
-          <ProductGallery images={images} productName={p.name} />
+          <ProductGallery images={galleryImages} productName={p.name} />
         </div>
 
         {/* Right: Product Details & Actions */}

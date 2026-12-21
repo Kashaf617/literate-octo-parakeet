@@ -123,14 +123,30 @@ export default function VariantSelector({ product, general }: { product: Product
     return Math.round(getBundleUnitPrice() * qty);
   };
 
-  const handleRedirect = () => {
-    let imgUrl = "/placeholder.png";
+  const colorImages: Record<string, string> = parsedDesc.colorImages || {};
+  const colorHexes: Record<string, string> = parsedDesc.colorHexes || {};
+  const colorOptionEntry = Object.entries(selected).find(([k]) => /^(color|colour|shade)$/i.test(k.trim()));
+  const activeColorValue = colorOptionEntry ? colorOptionEntry[1] : "";
+  const activeColorImage = activeColorValue ? colorImages[activeColorValue] : "";
+
+  useEffect(() => {
+    if (!activeColorImage) return;
+    window.dispatchEvent(new CustomEvent("variant-image-change", { detail: { image: activeColorImage } }));
+  }, [activeColorImage]);
+
+  const getActiveImage = () => {
+    if (activeColorImage) return activeColorImage;
     if (product.images) {
       try {
         const arr = JSON.parse(product.images);
-        imgUrl = arr[0] || "/placeholder.png";
+        if (arr[0]) return arr[0];
       } catch {}
     }
+    return "/placeholder.png";
+  };
+
+  const handleRedirect = () => {
+    const imgUrl = getActiveImage();
     const variantStr = Object.entries(selected).map(([k,v]) => `${k}: ${v}`).join(', ');
     const finalPrice = getBundleUnitPrice();
     
@@ -155,13 +171,7 @@ export default function VariantSelector({ product, general }: { product: Product
   };
 
   const handleAddToCart = () => {
-    let imgUrl = "/placeholder.png";
-    if (product.images) {
-      try {
-        const arr = JSON.parse(product.images);
-        imgUrl = arr[0] || "/placeholder.png";
-      } catch {}
-    }
+    const imgUrl = getActiveImage();
     const variantStr = Object.entries(selected).map(([k,v]) => `${k}: ${v}`).join(', ');
     const finalPrice = getBundleUnitPrice();
     
@@ -280,19 +290,30 @@ export default function VariantSelector({ product, general }: { product: Product
                   <span className="text-[11px] font-medium text-black">{selected[opt.name]}</span>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  {opt.values.map(val => (
-                    <button
-                      key={val}
-                      onClick={() => setSelected(prev => ({ ...prev, [opt.name]: val }))}
-                      className={`px-6 py-3 border text-[11px] font-semibold uppercase tracking-[0.1em] transition-all duration-300 ${
-                        selected[opt.name] === val 
-                          ? 'border-black bg-black text-white' 
-                          : 'border-[#e4e4e7] text-[#52525b] hover:border-black hover:text-black bg-white'
-                      }`}
-                    >
-                      {val}
-                    </button>
-                  ))}
+                  {opt.values.map(val => {
+                    const isColorOpt = /^(color|colour|shade)$/i.test(opt.name.trim());
+                    const thumb = isColorOpt ? colorImages[val] : undefined;
+                    const hex = isColorOpt ? colorHexes[val] : undefined;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setSelected(prev => ({ ...prev, [opt.name]: val }))}
+                        className={`px-5 py-2.5 border text-[11px] font-semibold uppercase tracking-[0.1em] transition-all duration-300 flex items-center gap-2.5 rounded-xl ${
+                          selected[opt.name] === val 
+                            ? 'border-black bg-black text-white' 
+                            : 'border-[#e4e4e7] text-[#52525b] hover:border-black hover:text-black bg-white'
+                        }`}
+                      >
+                        {thumb ? (
+                          <img src={thumb} alt={val} className="w-6 h-6 rounded-full object-cover border border-black/20 shrink-0" />
+                        ) : hex ? (
+                          <span className="w-4 h-4 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: hex }} />
+                        ) : null}
+                        <span>{val}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
