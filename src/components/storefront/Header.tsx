@@ -6,22 +6,32 @@ import MobileSidebar from "./MobileSidebar";
 import HeaderWishlistCount from "./HeaderWishlistCount";
 import DesktopNav from "./DesktopNav";
 import HeaderCartCount from "./HeaderCartCount";
+import { unstable_cache } from "next/cache";
 import { prisma, withTimeout } from "@/lib/prisma";
 
+const getCachedActiveCategories = unstable_cache(
+  async () => {
+    return withTimeout(
+      prisma.category.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, name: true, slug: true, image: true, sortOrder: true }
+      }),
+      []
+    );
+  },
+  ["header-active-categories"],
+  { revalidate: 60, tags: ["categories"] }
+);
+
 export default async function Header({ 
-  storeName, tagline, supportPhone, freeShippingText, marqueeText = "FLAT 50% OFF – LIMITED TIME OFFER", marqueeSpeed = 20
+  storeName, tagline, supportPhone, freeShippingText, marqueeText = "FLAT 50% OFF – LIMITED TIME OFFER", marqueeSpeed = 20, categories: passedCategories
 }: { 
-  storeName: string; tagline: string; supportPhone: string; freeShippingText: string; marqueeText?: string; marqueeSpeed?: number;
+  storeName: string; tagline: string; supportPhone: string; freeShippingText: string; marqueeText?: string; marqueeSpeed?: number; categories?: any[];
 }) {
   const session = await getCustomerSession();
 
-  const categories = await withTimeout(
-    prisma.category.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: "asc" }
-    }),
-    []
-  );
+  const categories = passedCategories ?? await getCachedActiveCategories();
 
   return (
     <>

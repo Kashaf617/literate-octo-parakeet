@@ -4,8 +4,16 @@ import { genOrderNumber } from "@/lib/utils";
 import { z } from "zod";
 import { getCustomerSession } from "@/lib/auth";
 import { sendEmail } from "@/lib/mailer";
+import { calculateOrderTotals } from "@/lib/pricing";
 
-const itemSchema = z.object({ productId: z.string(), name: z.string(), image: z.string().optional(), price: z.number(), qty: z.number().min(1) });
+const itemSchema = z.object({
+  productId: z.string(),
+  name: z.string(),
+  image: z.string().optional(),
+  price: z.number().optional(),
+  qty: z.number().int().min(1).max(100),
+  variant: z.string().optional()
+});
 const schema = z.object({
   customerName: z.string().min(2),
   phone: z.string().min(6),
@@ -17,8 +25,9 @@ const schema = z.object({
   notes: z.string().optional(),
   paymentMethod: z.enum(["cod", "jazzcash", "easypaisa", "payfast", "bank"]),
   items: z.array(itemSchema).min(1),
-  shippingFee: z.number().default(0),
-  discount: z.number().default(0)
+  couponCode: z.string().optional(),
+  shippingFee: z.number().optional(),
+  discount: z.number().optional()
 });
 
 // This endpoint creates the order record. For live gateways (JazzCash/EasyPaisa/PayFast),
@@ -30,8 +39,16 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   const d = parsed.data;
-  const subtotal = d.items.reduce((s, i) => s + i.price * i.qty, 0);
-  const total = subtotal + d.shippingFee - d.discount;
+  const priced = await calculateOrderTotals({
+    items: d.items,
+    couponCode: d.couponCode,
+    paymentMethod: d.paymentMethod
+  });
+  if (!priced.ok) {
+    return NextResponse.json({ error: priced.error }, { status: 400 });
+  }
+
+  const { items: pricedItems, subtotal, shippingFee, couponCode, discount, total } = priced.data;
 
   const session = await getCustomerSession();
 
@@ -48,17 +65,29 @@ export async function POST(req: NextRequest) {
       postalCode: d.postalCode || null,
       notes: d.notes || null,
       subtotal,
-      shippingFee: d.shippingFee,
-      discount: d.discount,
+      shippingFee,
+      discount,
       total,
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentMethod === "cod" ? "pending" : "unpaid",
       orderStatus: "processing",
       items: {
-        create: d.items.map((i) => ({ productId: i.productId, name: i.name, image: i.image, price: i.price, qty: i.qty }))
+        create: pricedItems.map((i) => ({
+          productId: i.productId,
+          name: i.name,
+          image: i.image,
+          price: i.price,
+          qty: i.qty
+        }))
       }
     }
   });
+
+  if (couponCode) {
+    await prisma.coupon
+      .update({ where: { code: couponCode }, data: { usageCount: { increment: 1 } } })
+      .catch((e) => console.error("Failed to increment coupon usage:", e));
+  }
 
   // Send Order Confirmation Email to Customer & Notification to Store Admin
   const adminEmail = process.env.ADMIN_EMAIL || "devineora7@gmail.com";
@@ -94,7 +123,7 @@ export async function POST(req: NextRequest) {
                   </tr>
                 </thead>
                 <tbody>
-                  ${d.items.map(item => `
+                  ${pricedItems.map(item => `
                     <tr style="border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155;">
                       <td style="padding: 10px 0;">${item.name}</td>
                       <td style="padding: 10px 0; text-align: center;">${item.qty}</td>
@@ -106,8 +135,8 @@ export async function POST(req: NextRequest) {
               
               <div style="margin-top: 15px; text-align: right; font-size: 13px; color: #475569; line-height: 1.6;">
                 <div>Subtotal: <span style="font-weight: 600; color: #1e293b;">PKR ${subtotal.toLocaleString()}</span></div>
-                <div>Shipping Fee: <span style="font-weight: 600; color: #1e293b;">PKR ${d.shippingFee.toLocaleString()}</span></div>
-                ${d.discount > 0 ? `<div>Discount: <span style="font-weight: 600; color: #dc2626;">-PKR ${d.discount.toLocaleString()}</span></div>` : ''}
+                <div>Shipping Fee: <span style="font-weight: 600; color: #1e293b;">${shippingFee === 0 ? "FREE" : `PKR ${shippingFee.toLocaleString()}`}</span></div>
+                ${discount > 0 ? `<div>Discount: <span style="font-weight: 600; color: #dc2626;">-PKR ${discount.toLocaleString()}</span></div>` : ''}
                 <div style="font-size: 16px; font-weight: 800; color: #c9a227; border-top: 1px solid #e2e8f0; margin-top: 10px; padding-top: 10px;">
                   Total: PKR ${total.toLocaleString()}
                 </div>
@@ -142,7 +171,7 @@ export async function POST(req: NextRequest) {
           <p style="font-size: 14px; color: #334155;"><strong>Phone:</strong> ${order.phone}</p>
           <p style="font-size: 14px; color: #334155;"><strong>Email:</strong> ${order.email || 'Not provided'}</p>
           <p style="font-size: 14px; color: #334155;"><strong>Address:</strong> ${order.address}, ${order.city}</p>
-          <p style="font-size: 16px; font-weight: bold; color: #c9a227;"><strong>Total Amount:</strong> PKR ${total.toLocaleString()} (COD)</p>
+          <p style="font-size: 16px; font-weight: bold; color: #c9a227;"><strong>Total Amount:</strong> PKR ${total.toLocaleString()} (${d.paymentMethod.toUpperCase()})</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;" />
           <p style="font-size: 13px; color: #64748b;">Log in to your Admin Dashboard to manage and process this order.</p>
         </div>

@@ -1,14 +1,24 @@
+import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma, withTimeout } from "./prisma";
 
-export async function getSetting<T = any>(key: string, fallback: T): Promise<T> {
-  try {
+const fetchSettingRaw = unstable_cache(
+  async (key: string): Promise<string | null> => {
     const row = await withTimeout(
       prisma.setting.findUnique({ where: { key } }),
       null,
       6000
     );
-    if (!row) return fallback;
-    return JSON.parse(row.value) as T;
+    return row ? row.value : null;
+  },
+  ["store-setting"],
+  { revalidate: 60, tags: ["settings"] }
+);
+
+export async function getSetting<T = any>(key: string, fallback: T): Promise<T> {
+  try {
+    const raw = await fetchSettingRaw(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
   } catch {
     return fallback;
   }
@@ -21,6 +31,9 @@ export async function setSetting(key: string, value: unknown) {
     update: { value: json },
     create: { key, value: json }
   });
+  try {
+    revalidateTag("settings");
+  } catch {}
   return value;
 }
 

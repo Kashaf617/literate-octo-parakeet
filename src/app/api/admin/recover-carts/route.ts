@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
               <div style="background-color: #f6f8fb; padding: 15px; border-radius: 8px; margin: 20px 0;">
                 ${itemHtml}
               </div>
-              <a href="http://localhost:3000/cart" style="display: inline-block; background-color: #1f6fdb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; text-transform: uppercase; font-size: 13px;">Complete Your Purchase</a>
+              <a href="${(process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "")}/cart" style="display: inline-block; background-color: #1f6fdb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; text-transform: uppercase; font-size: 13px;">Complete Your Purchase</a>
               <p style="color: #8e9bb0; font-size: 11px; margin-top: 20px;">If you have any questions, reply to this email. We're here to help.</p>
             </div>
           `

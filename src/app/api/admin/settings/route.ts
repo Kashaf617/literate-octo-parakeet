@@ -32,5 +32,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  try {
+    const { revalidateTag } = await import("next/cache");
+    revalidateTag("settings");
+  } catch {}
+
   return NextResponse.json({ success: true });
 }

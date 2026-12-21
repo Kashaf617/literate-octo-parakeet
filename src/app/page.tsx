@@ -74,6 +74,7 @@ export default async function HomePage({ searchParams }: { searchParams: { editM
         freeShippingText={general.freeShippingText}
         marqueeText={settingsMap['marquee_text'] || "FLAT 50% OFF – LIMITED TIME OFFER"}
         marqueeSpeed={Number(settingsMap['marquee_speed']) || 20}
+        categories={categories as any}
       />
       <main className="bg-[#f8f9fa]">
         {heroBanners.length > 0 ? (

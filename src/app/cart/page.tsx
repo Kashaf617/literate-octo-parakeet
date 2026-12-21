@@ -11,6 +11,7 @@ import {
 import { createOrder } from "./actions";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/tracking";
 import { getCart, removeFromCart, updateCartQty, clearCart, CartItem } from "@/lib/cart";
+import { FREE_SHIPPING_THRESHOLD, calcShipping } from "@/lib/shipping";
 
 export default function CartPage() {
   const [step, setStep] = useState<"cart" | "checkout" | "success">("cart");
@@ -119,12 +120,10 @@ export default function CartPage() {
     ]
   };
 
-  const DELIVERY_FEE = 270;
-  const FREE_SHIPPING_THRESHOLD = 10000;
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DELIVERY_FEE;
+  const shipping = calcShipping(subtotal);
   const couponDiscount = appliedCoupon?.discountAmount || 0;
-  const total = subtotal + shipping - couponDiscount;
+  const total = Math.max(0, subtotal + shipping - couponDiscount);
   const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
 
   // Tracking Effect
@@ -192,7 +191,8 @@ export default function CartPage() {
         name: item.variant ? `${item.name} (${item.variant})` : item.name,
         price: item.price,
         qty: item.qty,
-        image: item.image
+        image: item.image,
+        variant: item.variant || null
       }))
     });
     if (res.success) {
@@ -200,7 +200,7 @@ export default function CartPage() {
       clearCart();
       setStep("success");
     } else {
-      alert("Checkout failed. Please try again.");
+      alert(res.error || "Checkout failed. Please try again.");
     }
     setLoading(false);
   }

@@ -6,7 +6,8 @@ import { prisma } from "./prisma";
 const SESSION_COOKIE = "devineora_admin_session";
 const CUSTOMER_SESSION_COOKIE = "devineora_customer_session";
 const secretKey = () => {
-  const secret = process.env.JWT_SECRET || "devineora_production_jwt_secret_fallback_key_2026";
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET environment variable is not set");
   return new TextEncoder().encode(secret);
 };
 
@@ -58,45 +59,21 @@ export async function verifyCustomerSessionToken(token: string): Promise<Custome
 }
 
 export async function loginAdmin(email: string, password: string) {
-  const envEmail = (process.env.ADMIN_EMAIL || "devineora7@gmail.com").toLowerCase().trim();
-  const envPassword = process.env.ADMIN_PASSWORD || "ChangeMe123!";
   const inputEmail = email.toLowerCase().trim();
+  if (!inputEmail || !password) return null;
 
-  // 1. Try DB match first
-  let user = await prisma.adminUser.findFirst({
+  const user = await prisma.adminUser.findFirst({
     where: { email: { equals: inputEmail, mode: "insensitive" } }
   });
 
-  if (user) {
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (ok) return user;
-  }
+  if (!user) return null;
 
-  // 2. Try Environment / Default fallback credentials (devineora7@gmail.com, admin@buysial.com)
-  const isEnvEmailMatch = inputEmail === envEmail || inputEmail === "admin@buysial.com" || inputEmail === "devineora7@gmail.com";
-  const isPasswordMatch = password === envPassword || password === "ChangeMe123!";
-
-  if (isEnvEmailMatch && isPasswordMatch) {
-    // Upsert admin user so future DB lookups succeed seamlessly
-    const passwordHash = await bcrypt.hash(password, 10);
-    user = await prisma.adminUser.upsert({
-      where: { email: inputEmail },
-      update: { passwordHash },
-      create: {
-        name: "DEVINE ORA Admin",
-        email: inputEmail,
-        passwordHash,
-        role: "owner"
-      }
-    });
-    return user;
-  }
-
-  return null;
+  const ok = await bcrypt.compare(password, user.passwordHash);
+  return ok ? user : null;
 }
 
 export async function setSessionCookie(token: string) {
-  const store = await cookies();
+  const store = cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -107,7 +84,7 @@ export async function setSessionCookie(token: string) {
 }
 
 export async function setCustomerSessionCookie(token: string) {
-  const store = await cookies();
+  const store = cookies();
   store.set(CUSTOMER_SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -118,24 +95,24 @@ export async function setCustomerSessionCookie(token: string) {
 }
 
 export async function clearSessionCookie() {
-  const store = await cookies();
+  const store = cookies();
   store.delete(SESSION_COOKIE);
 }
 
 export async function clearCustomerSessionCookie() {
-  const store = await cookies();
+  const store = cookies();
   store.delete(CUSTOMER_SESSION_COOKIE);
 }
 
 export async function getSession(): Promise<AdminSessionPayload | null> {
-  const store = await cookies();
+  const store = cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifySessionToken(token);
 }
 
 export async function getCustomerSession(): Promise<CustomerSessionPayload | null> {
-  const store = await cookies();
+  const store = cookies();
   const token = store.get(CUSTOMER_SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifyCustomerSessionToken(token);

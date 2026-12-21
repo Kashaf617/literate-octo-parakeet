@@ -20,7 +20,7 @@ export default function CategoryGrid({ categories, title, isEditMode = false }: 
         window.location.reload();
       } else {
         if (res.status === 401) {
-          alert("Unauthorized: You must be logged in as an admin to save edits. Please login at http://localhost:3000/adminlogin first.");
+          alert("Unauthorized: You must be logged in as an admin to save edits. Please login at /adminlogin first.");
         } else {
           const data = await res.json().catch(() => ({}));
           alert(`Error: ${data.error || "Failed to save edits"}`);
