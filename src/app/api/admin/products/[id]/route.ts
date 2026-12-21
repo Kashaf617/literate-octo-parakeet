@@ -79,10 +79,26 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     if (!(await requireAdmin(req))) return unauthorized();
-    await prisma.product.delete({ where: { id: params.id } });
+    const id = params.id;
+
+    // Detach order history items so deleting a product doesn't violate OrderItem relation
+    await prisma.orderItem.updateMany({
+      where: { productId: id },
+      data: { productId: null }
+    });
+
+    // Clean up child relations explicitly for MongoDB
+    await Promise.all([
+      prisma.productCollection.deleteMany({ where: { productId: id } }),
+      prisma.productVariant.deleteMany({ where: { productId: id } }),
+      prisma.review.deleteMany({ where: { productId: id } }),
+      prisma.celebrityRecommendation.deleteMany({ where: { productId: id } })
+    ]);
+
+    await prisma.product.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     console.error("DELETE Product Error:", e);
-    return NextResponse.json({ error: e.message || "Unknown error" }, { status: 500 });
+    return NextResponse.json({ error: e.message || "Failed to delete product" }, { status: 500 });
   }
 }

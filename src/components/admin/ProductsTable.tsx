@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fmtCurrency } from "@/lib/utils";
 import StatusBadge from "./StatusBadge";
 
@@ -11,13 +12,23 @@ interface Product {
 }
 
 export default function ProductsTable({ initial }: { initial: Product[] }) {
+  const router = useRouter();
   const [products, setProducts] = useState(initial);
   const [q, setQ] = useState("");
 
   async function remove(id: string) {
     if (!confirm("Delete this product?")) return;
-    const res = await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
-    if (res.ok) setProducts((prev) => prev.filter((p) => p.id !== id));
+    const res = await fetch(`/api/admin/products/${id}`, {
+      method: "DELETE",
+      credentials: "include"
+    });
+    if (res.ok) {
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      router.refresh();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || `Failed to delete product (${res.status}). Please log in again if needed.`);
+    }
   }
 
   const filtered = products.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
