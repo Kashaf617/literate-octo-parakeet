@@ -18,8 +18,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   let plainDesc = p.seoDescription || "";
   if (!plainDesc && p.description) {
     try {
-      const parsed = JSON.parse(p.description);
-      plainDesc = parsed.content || parsed.text || p.description;
+      let parsed: any = JSON.parse(p.description);
+      if (typeof parsed === "string") parsed = JSON.parse(parsed);
+      plainDesc = parsed?.content || parsed?.text || p.description;
     } catch {
       plainDesc = p.description;
     }
@@ -191,7 +192,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
             </a>
           </div>
 
-          <div className="mb-10 text-[15px] font-light leading-relaxed text-[#52525b]" dangerouslySetInnerHTML={{ __html: parsedDesc?.content || p.description }} />
+          <div className="mb-10 text-[15px] font-light leading-relaxed text-[#52525b]" dangerouslySetInnerHTML={{ __html: parsedDesc?.content || parsedDesc?.text || p.description }} />
           
           <div className="mb-12">
             <VariantSelector product={p as any} general={general} />
