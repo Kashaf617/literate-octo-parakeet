@@ -404,7 +404,7 @@ export default function CartPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-black uppercase tracking-[0.15em] text-black/60 mb-2">Phone Number *</label>
-                        <input required type="text" name="phone" defaultValue="+92 " className={inputCls} placeholder="+92 300 1234567" />
+                        <input required type="text" name="phone" defaultValue="+92 " className={inputCls} placeholder="+92 370 7765435" />
                       </div>
                       <div>
                         <label className="block text-[10px] font-black uppercase tracking-[0.15em] text-black/60 mb-2">Email Address *</label>

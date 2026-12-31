@@ -5,7 +5,7 @@ import { Menu, X, ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 export default function MobileSidebar({ 
-  supportPhone = "+92 300 1234567",
+  supportPhone = "+92 370 7765435",
   categories = []
 }: { 
   supportPhone?: string;

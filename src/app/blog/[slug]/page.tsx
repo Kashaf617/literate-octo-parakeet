@@ -7,8 +7,30 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import type { Metadata } from "next";
 
 export const revalidate = 0;
+
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  let article: any = await prisma.article.findUnique({ where: { slug: params.slug } });
+  if (!article || !article.published) {
+    article = MOCK_ARTICLES.find((a) => a.slug === params.slug);
+  }
+  if (!article) return {};
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "");
+  return {
+    title: article.title,
+    description: article.excerpt || `${article.title} — DEVINE ORA Luxury Watch Journal.`,
+    alternates: { canonical: `${siteUrl}/blog/${article.slug}` },
+    openGraph: {
+      title: article.title,
+      description: article.excerpt || undefined,
+      url: `${siteUrl}/blog/${article.slug}`,
+      type: "article",
+      images: article.image ? [article.image] : []
+    }
+  };
+}
 
 export default async function ArticlePage({ params }: { params: { slug: string } }) {
   let article: any = await prisma.article.findUnique({
@@ -24,9 +46,19 @@ export default async function ArticlePage({ params }: { params: { slug: string }
   }
 
   const general = await getSetting("general", DEFAULT_SETTINGS.general);
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "");
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: article.title,
+    description: article.excerpt || article.title,
+    image: article.image ? [article.image.startsWith("http") ? article.image : `${siteUrl}${article.image}`] : [],
+    author: { "@type": "Organization", name: general.storeName || "DEVINE ORA" }
+  };
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
       <Header
         storeName={general.storeName}
         tagline={general.tagline}

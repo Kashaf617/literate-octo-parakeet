@@ -14,9 +14,31 @@ import type { Metadata } from "next";
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const p = await prisma.product.findUnique({ where: { slug: params.slug } });
   if (!p) return {};
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "");
+  let plainDesc = p.seoDescription || "";
+  if (!plainDesc && p.description) {
+    try {
+      const parsed = JSON.parse(p.description);
+      plainDesc = parsed.content || parsed.text || p.description;
+    } catch {
+      plainDesc = p.description;
+    }
+  }
+  plainDesc = plainDesc.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 155) || `Buy ${p.name} online in Pakistan at DEVINE ORA with Cash on Delivery.`;
+  let imgs: string[] = [];
+  try {
+    imgs = JSON.parse(p.images || "[]").map((u: string) => (u.startsWith("http") ? u : `${siteUrl}${u}`));
+  } catch {}
   return {
-    title: p.seoTitle || p.name,
-    description: p.seoDescription || p.description?.slice(0, 155)
+    title: p.seoTitle || `${p.name} — Buy Online in Pakistan`,
+    description: plainDesc,
+    alternates: { canonical: `${siteUrl}/product/${p.slug}` },
+    openGraph: {
+      title: p.seoTitle || `${p.name} | DEVINE ORA`,
+      description: plainDesc,
+      url: `${siteUrl}/product/${p.slug}`,
+      images: imgs
+    }
   };
 }
 

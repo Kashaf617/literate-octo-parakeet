@@ -1,6 +1,13 @@
 import { Mail, Phone, MapPin } from "lucide-react";
 import StorefrontLayout from "@/components/ui/StorefrontLayout";
 import ContactForm from "@/components/storefront/ContactForm";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Contact Us — Customer Support (+92 370 7765435)",
+  description: "Contact DEVINE ORA support at +92 370 7765435 or devineora7@gmail.com for order assistance, shipping updates, and luxury watch inquiries.",
+  alternates: { canonical: "https://www.devineora.online/contact" }
+};
 
 export default function ContactPage() {
   return (

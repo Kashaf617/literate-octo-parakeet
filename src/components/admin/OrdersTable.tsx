@@ -233,7 +233,7 @@ export default function OrdersTable({ initial, products = [] }: { initial: Order
                 </div>
                 <div>
                   <label className="admin-label">Phone Number *</label>
-                  <input required className="admin-input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="e.g. 03001234567" />
+                  <input required className="admin-input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="e.g. 03707765435" />
                 </div>
                 <div>
                   <label className="admin-label">Email Address (Optional)</label>

@@ -71,7 +71,7 @@ export default function OrderTracker() {
                 type="text" 
                 value={contact} 
                 onChange={(e) => setContact(e.target.value)} 
-                placeholder="e.g. customer@gmail.com or 03001234567" 
+                placeholder="e.g. customer@gmail.com or 03707765435" 
                 className="w-full bg-[#f8f9fa] border border-line rounded-xl px-4 py-3 outline-none focus:border-brand text-sm font-medium text-black"
               />
             </div>

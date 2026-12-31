@@ -10,7 +10,19 @@ import type { Metadata } from "next";
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const cat = await prisma.category.findUnique({ where: { slug: params.slug } });
   if (!cat) return {};
-  return { title: cat.name, description: cat.description || undefined };
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "");
+  const description = cat.description || `Shop ${cat.name} online in Pakistan at DEVINE ORA. Cash on Delivery available with free shipping on orders above Rs. 10,000.`;
+  return {
+    title: `${cat.name} — Buy Online in Pakistan`,
+    description,
+    alternates: { canonical: `${siteUrl}/category/${cat.slug}` },
+    openGraph: {
+      title: `${cat.name} | DEVINE ORA`,
+      description,
+      url: `${siteUrl}/category/${cat.slug}`,
+      images: cat.image ? [cat.image] : []
+    }
+  };
 }
 
 export default async function CategoryPage({ params }: { params: { slug: string } }) {
@@ -18,9 +30,18 @@ export default async function CategoryPage({ params }: { params: { slug: string 
   const cat = await prisma.category.findUnique({ where: { slug: params.slug } });
   if (!cat) return notFound();
   const products = await prisma.product.findMany({ where: { categoryId: cat.id, status: "active" }, orderBy: { createdAt: "desc" } });
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://www.devineora.online").replace(/\/+$/, "");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: cat.name,
+    url: `${siteUrl}/category/${cat.slug}`,
+    numberOfItems: products.length
+  };
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Header storeName={general.storeName} tagline={general.tagline} supportPhone={general.supportPhone} freeShippingText={general.freeShippingText} />
       <main className="min-h-screen bg-[#f8f9fa]">
         <div className="relative py-24 text-center overflow-hidden bg-black border-b border-gray-900">

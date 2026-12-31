@@ -1,4 +1,11 @@
 import StorefrontLayout from "@/components/ui/StorefrontLayout";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "About Us — Luxury Watchmaking Heritage",
+  description: "Learn about DEVINE ORA, Pakistan's premier destination for luxury Swiss-inspired watches, chronographs, and automatic timepieces.",
+  alternates: { canonical: "https://www.devineora.online/about" }
+};
 
 export default function AboutPage() {
   return (

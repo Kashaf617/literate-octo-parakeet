@@ -1,5 +1,12 @@
 import React from 'react';
 import StorefrontLayout from "@/components/ui/StorefrontLayout";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Frequently Asked Questions (FAQs)",
+  description: "Answers to common questions about DEVINE ORA Cash on Delivery, shipping charges (Rs. 270 / free above Rs. 10,000), order tracking, and returns in Pakistan.",
+  alternates: { canonical: "https://www.devineora.online/faqs" }
+};
 
 export default function FAQsPage() {
   const faqs = [
