@@ -21,9 +21,64 @@ export default function ImageUploader({
   const [uploadStatus, setUploadStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
+  async function compressImageIfNeeded(file: File): Promise<File> {
+    // Skip SVGs/GIFs or files already safely under 2.5MB
+    if (file.type === "image/svg+xml" || file.type === "image/gif" || file.size <= 2.5 * 1024 * 1024) {
+      return file;
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const MAX_DIM = 1600;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const tryEncode = (quality: number) => {
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                resolve(file);
+                return;
+              }
+              if (blob.size > 3.5 * 1024 * 1024 && quality > 0.55) {
+                tryEncode(quality - 0.15);
+                return;
+              }
+              const baseName = file.name.replace(/\.[^.]+$/, "");
+              resolve(new File([blob], `${baseName}.webp`, { type: "image/webp" }));
+            },
+            "image/webp",
+            quality
+          );
+        };
+        tryEncode(0.88);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  }
+
   async function handleFiles(files: FileList | File[]) {
-    console.log("handleFiles called with files:", Array.from(files).map(f => ({ name: f.name, type: f.type, size: f.size })));
-    
     const validFiles = Array.from(files).filter(f => 
       f.type.startsWith("image/") || 
       /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name)
@@ -31,7 +86,6 @@ export default function ImageUploader({
     
     if (validFiles.length === 0) {
       const msg = "No valid image files selected (must be PNG, JPG, WEBP, GIF, or SVG)";
-      console.warn(msg);
       setErrorMsg(msg);
       setUploadStatus("error");
       alert(msg);
@@ -43,10 +97,11 @@ export default function ImageUploader({
     setErrorMsg("");
     const uploadedUrls: string[] = [];
 
-    for (const file of validFiles) {
-      // Show file size warning
-      if (file.size > 8 * 1024 * 1024) {
-        const msg = `File "${file.name}" is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 8MB.`;
+    for (const rawFile of validFiles) {
+      const file = await compressImageIfNeeded(rawFile);
+
+      if (file.size > 4.2 * 1024 * 1024) {
+        const msg = `File "${file.name}" is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 4MB for serverless upload.`;
         setErrorMsg(msg);
         setUploadStatus("error");
         alert(msg);
@@ -57,36 +112,32 @@ export default function ImageUploader({
       fd.append("file", file);
       
       try {
-        console.log("Sending POST to /api/admin/upload for file:", file.name);
         const res = await fetch("/api/admin/upload", {
           method: "POST",
           body: fd,
           credentials: "include"
         });
         
-        console.log("Upload response status:", res.status);
-        if (res.ok) {
-          const data = await res.json();
-          console.log("Upload success returned url:", data.url);
+        const rawText = await res.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+
+        if (res.ok && data?.url) {
           uploadedUrls.push(data.url);
           if (onChange) onChange(data.url);
           setUploadStatus("success");
         } else {
-          let errorText = "";
-          try {
-            const errJson = await res.json();
-            errorText = errJson.error || JSON.stringify(errJson);
-          } catch {
-            errorText = await res.text();
-          }
-          console.error("Upload failed server response:", errorText);
+          const errorText = data?.error || rawText || res.statusText || "Upload failed";
           const msg = `Upload failed (${res.status}): ${errorText}`;
           setErrorMsg(msg);
           setUploadStatus("error");
           alert(msg);
         }
       } catch (e: any) {
-        console.error("Upload network error:", e);
         const msg = `Network error: ${e.message}`;
         setErrorMsg(msg);
         setUploadStatus("error");
@@ -146,16 +197,16 @@ export default function ImageUploader({
             <span className="text-xs text-green-500">Click to upload another</span>
           </div>
         ) : uploadStatus === "error" ? (
-          <div className="flex flex-col items-center gap-1">
-            <AlertCircle className="w-8 h-8 text-red-400" />
-            <span className="text-xs font-bold text-red-500 text-center max-w-[220px]">{errorMsg}</span>
+          <div className="flex flex-col items-center gap-1 w-full overflow-hidden">
+            <AlertCircle className="w-8 h-8 text-red-400 shrink-0" />
+            <span className="text-xs font-bold text-red-500 text-center w-full break-all px-2">{errorMsg}</span>
             <span className="text-xs text-red-400">Click to try again</span>
           </div>
         ) : (
           <>
             <UploadCloud className={`w-10 h-10 mb-3 ${isDragging ? 'text-[#0b1221]' : 'text-[#94a3b8]'}`} />
             <p className="text-[13px] font-bold text-[#0b1221] mb-1">Click or drag image here</p>
-            <p className="text-[11px] text-[#94a3b8]">PNG, JPG up to 8MB</p>
+            <p className="text-[11px] text-[#94a3b8]">PNG, JPG, WEBP (large images auto-optimized)</p>
           </>
         )}
       </div>
